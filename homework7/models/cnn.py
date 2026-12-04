@@ -14,14 +14,17 @@ class SimpleCNN(nn.Module):
     def __init__(self, hidden_channels: int = 32) -> None:
         super().__init__()
         # ==================== Part 3: Define the CNN Model ====================
-        # Students should study or modify the CNN architecture in this section.
-        # The model takes a noisy MNIST image as input and predicts the added noise.
-        # ======================================================================
-        # ******************* REMOVE THIS SOLUTION BLOCK BEFORE SENDING TO STUDENTS *******************
+        # CNN architecture proposed
         
-        # TODO define the CNN model
+        h = hidden_channels
+        self.net = nn.Sequential(
+            nn.Conv2d(1, hidden_channels, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.Conv2d(hidden_channels, hidden_channels, kernel_size=3, padding=1),
+            nn.ReLU(),
+            nn.Conv2d(hidden_channels, 1, kernel_size=3, padding=1),
+        )
         
-        # ******************* END REMOVE BLOCK ********************************************************
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)

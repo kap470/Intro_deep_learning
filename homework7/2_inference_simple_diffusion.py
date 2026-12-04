@@ -35,6 +35,7 @@ def run_reverse_diffusion(
 
 
 def main() -> None:
+    torch.backends.cudnn.enabled = False
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -44,12 +45,18 @@ def main() -> None:
     # Students should load the checkpoint, rebuild the CNN, load the trained
     # weights, and rebuild the scheduler with the saved parameters here.
     # ======================================================================================
-    # ******************* REMOVE THIS SOLUTION BLOCK BEFORE SENDING TO STUDENTS *******************
 
-    # TODO 1: load the saved model
-    # TODO 2: Inialize the scheduler using the parameters in the saved model
+    checkpoint = torch.load(CHECKPOINT_PATH, map_location=device)
+    model = SimpleCNN(hidden_channels=checkpoint["hidden_channels"]).to(device)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.eval()
 
-    # ******************* END REMOVE BLOCK ********************************************************
+    scheduler = SimpleNoiseScheduler(
+        num_steps=checkpoint["num_steps"],
+        beta_start=checkpoint["beta_start"],
+        beta_end=checkpoint["beta_end"],
+        device=device,
+    )
 
     # ==================== Part 4: Generate 3 Starting Noise Images ====================
     # Students should create 3 random Gaussian noise images here and save them.

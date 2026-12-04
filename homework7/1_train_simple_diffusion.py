@@ -23,7 +23,7 @@ CHECKPOINT_PATH = DATA_DIR / "simple_cnn_diffusion.pth"
 # BETA_START and BETA_END: the scheduler linearly increases the noise level
 # from BETA_START to BETA_END across NUM_STEPS steps.
 BATCH_SIZE = 128
-EPOCHS = 80
+EPOCHS = 40
 LEARNING_RATE = 1e-3
 NUM_STEPS = 10000
 BETA_START = 1e-4
@@ -32,6 +32,7 @@ HIDDEN_CHANNELS = 256
 
 
 def main() -> None:
+    torch.backends.cudnn.enabled = False
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -54,11 +55,19 @@ def main() -> None:
     # They may save the first 3 images with torchvision.utils.save_image(...)
     # or plot them with matplotlib and then place the results in README.md.
     # ============================================================================
-    # ******************* REMOVE THIS SOLUTION BLOCK BEFORE SENDING TO STUDENTS *******************
 
-    # TODO 1: add code to load the data that you have downloaded
-
-    # ******************* END REMOVE BLOCK ********************************************************
+    dataset = torchvision.datasets.MNIST(
+    root=DATA_DIR, train=True, download=False, transform=transform
+    )
+    print("Number of training samples:", len(dataset))
+    print("Image shape:", dataset[0][0].shape)
+    print("Pixel range:", dataset[0][0].min().item(), "to", dataset[0][0].max().item())
+    first_three = torch.stack([dataset[i][0] for i in range(3)])
+    for i in range(3):
+        print(f"Image {i}: label = {dataset[i][1]}")
+    torchvision.utils.save_image(
+        (first_three + 1) / 2, OUT_DIR / "first_3_images.png", nrow=3
+    )
 
     data_loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True)
 
@@ -74,12 +83,20 @@ def main() -> None:
     # num_steps: total number of forward/reverse diffusion steps
     # beta_start: noise level at the beginning of the schedule
     # beta_end: noise level at the end of the schedule
-    # ******************* REMOVE THIS SOLUTION BLOCK BEFORE SENDING TO STUDENTS *******************
 
-    # TODO 2: use the NUM_STEPS, BETA_START, BETA_END, and device to initialize a schedular 
-    #         using the given SimpleNoiseSchedular class
+    scheduler = SimpleNoiseScheduler(
+        num_steps=NUM_STEPS, beta_start=BETA_START, beta_end=BETA_END, device=device
+    )
 
-    # ******************* END REMOVE BLOCK ********************************************************
+    demo_steps = [t for t in [10, 50, 100, 250, 500, 1000, 2000] if t < NUM_STEPS]
+    rows = [(first_three + 1) / 2]
+    for t in demo_steps:
+        imgs = first_three.to(device)
+        noise = torch.randn_like(imgs)
+        timesteps = torch.full((3,), t, device=device, dtype=torch.long)
+        noisy = scheduler.add_noise(imgs, timesteps, noise)
+        rows.append(((noisy.cpu() + 1) / 2).clamp(0, 1))
+    torchvision.utils.save_image(torch.cat(rows), OUT_DIR / "noise_demo.png", nrow=3)
 
     # ==================== Part 3: Instantiate Model, Loss, Optimizer ====================
     # Students should understand how the model, optimizer, and loss function
@@ -100,11 +117,28 @@ def main() -> None:
     # 5. compute MSE loss
     # 6. backpropagate and update the model
     # ===============================================================
-    # ******************* REMOVE THIS SOLUTION BLOCK BEFORE SENDING TO STUDENTS *******************
     
-    # TODO 3: add your training code 
+    for epoch in range(1, EPOCHS + 1):
+        model.train()
+        running_loss = 0.0
+        for images, _ in data_loader:
+            images = images.to(device)
+            noise = torch.randn_like(images)
+            timesteps = torch.randint(0, NUM_STEPS, (images.size(0),), device=device)
+            noisy_images = scheduler.add_noise(images, timesteps, noise)
 
-    # ******************* END REMOVE BLOCK ********************************************************
+            predicted_noise = model(noisy_images)
+            loss = loss_fn(predicted_noise, noise)
+
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+
+            running_loss += loss.item() * images.size(0)
+
+        epoch_loss = running_loss / len(dataset)
+        loss_history.append(epoch_loss)
+        print(f"Epoch {epoch}/{EPOCHS} - loss: {epoch_loss:.6f}")
 
     # ==================== Part 3: Save the Model Checkpoint ====================
     # Students must save the trained weights and the scheduler/model settings
